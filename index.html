@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wine Analyzer Pro</title>
+    <!-- AI OCRライブラリ -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        :root { --main-red: #6b0f1a; --light-red: #8b1e2d; --bg-tan: #f5f1ea; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg-tan); margin: 0; color: #333; }
+        header { background: var(--main-red); color: white; text-align: center; padding: 30px 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .container { width: 92%; max-width: 500px; margin: -20px auto 40px; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        
+        label { display: block; margin: 15px 0 5px; font-weight: bold; color: var(--main-red); font-size: 13px; }
+        input, select { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; background: #fff; }
+        
+        /* カメラボタン */
+        .camera-section { background: #fdf2f2; border: 2px dashed var(--light-red); padding: 15px; text-align: center; border-radius: 10px; cursor: pointer; margin-bottom: 10px; }
+        .loading { display: none; text-align: center; color: var(--light-red); font-size: 14px; margin: 10px 0; font-weight: bold; }
+
+        button.main-btn { background: var(--light-red); color: white; border: none; padding: 16px; width: 100%; font-size: 18px; font-weight: bold; border-radius: 8px; margin-top: 20px; box-shadow: 0 4px 0 #5a0f17; }
+        button.main-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #5a0f17; }
+
+        /* 結果エリア */
+        #result { display: none; margin-top: 25px; padding: 20px; background: #fffcf0; border-radius: 10px; border: 1px solid #e2d1b3; }
+        .score-val { font-size: 32px; color: var(--light-red); font-weight: bold; }
+
+        /* マイセラーエリア */
+        .my-cellar { margin-top: 40px; }
+        .cellar-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--main-red); margin-bottom: 15px; }
+        .cellar-item { background: white; padding: 15px; border-radius: 10px; margin-bottom: 10px; position: relative; border-left: 5px solid var(--light-red); box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .cellar-item b { font-size: 16px; display: block; margin-bottom: 4px; }
+        .cellar-info { font-size: 13px; color: #666; }
+        .delete-btn { position: absolute; top: 10px; right: 10px; background: none; border: none; color: #ccc; font-size: 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Wine Analyzer</h1>
+    <p>ラベル写真から価値を瞬時に判定</p>
+</header>
+
+<div class="container">
+    <div class="card">
+        <div class="camera-section" onclick="document.getElementById('cameraInput').click()">
+            📷 <b>ラベルをスキャンして入力</b><br>
+            <span style="font-size: 11px;">文字を自動で読み取ります</span>
+        </div>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none" onchange="processImage(this)">
+        <div id="loading" class="loading">⌛ 解析中... (10秒ほどかかります)</div>
+
+        <label>ワイン名 / シャトー名</label>
+        <input id="name" type="text" placeholder="例: Opus One">
+
+        <label>ヴィンテージ (西暦)</label>
+        <input id="year" type="number" placeholder="例: 2018">
+
+        <label>主なブドウ品種</label>
+
+<select id="grape">
+
+<optgroup label="赤ワイン品種">
+
+<option value="cabernet_sauvignon">カベルネ・ソーヴィニヨン</option>
+<option value="merlot">メルロー</option>
+<option value="pinot_noir">ピノ・ノワール</option>
+<option value="syrah">シラー / シラーズ</option>
+<option value="grenache">グルナッシュ</option>
+<option value="tempranillo">テンプラニーリョ</option>
+<option value="sangiovese">サンジョヴェーゼ</option>
+<option value="nebbiolo">ネッビオーロ</option>
+<option value="malbec">マルベック</option>
+<option value="zinfandel">ジンファンデル</option>
+<option value="barbera">バルベーラ</option>
+<option value="dolcetto">ドルチェット</option>
+<option value="montepulciano">モンテプルチアーノ</option>
+<option value="aglianico">アリアニコ</option>
+<option value="corvina">コルヴィーナ</option>
+<option value="nero_davola">ネロ・ダーヴォラ</option>
+<option value="primitivo">プリミティーヴォ</option>
+<option value="lambrusco">ランブルスコ</option>
+<option value="carmenere">カルメネール</option>
+<option value="petit_verdot">プティ・ヴェルド</option>
+<option value="cabernet_franc">カベルネ・フラン</option>
+<option value="gamay">ガメイ</option>
+<option value="mourvedre">ムールヴェードル</option>
+<option value="carignan">カリニャン</option>
+<option value="cinsault">サンソー</option>
+<option value="tannat">タナ</option>
+<option value="touriga_nacional">トウリガ・ナシオナル</option>
+<option value="touriga_franca">トウリガ・フランカ</option>
+<option value="bobal">ボバル</option>
+<option value="mencia">メンシア</option>
+<option value="graciano">グラシアーノ</option>
+<option value="monastrell">モナストレル</option>
+<option value="negroamaro">ネグロアマーロ</option>
+<option value="susumaniello">ススマニエッロ</option>
+<option value="lagrein">ラグレイン</option>
+<option value="schiava">スキアーヴァ</option>
+<option value="teroldego">テロルデゴ</option>
+<option value="refosco">レフォスコ</option>
+<option value="blaufrankisch">ブラウフレンキッシュ</option>
+<option value="zweigelt">ツヴァイゲルト</option>
+<option value="st_laurent">サン・ローラン</option>
+<option value="dornfelder">ドルンフェルダー</option>
+<option value="lemberger">レンベルガー</option>
+<option value="saperavi">サペラヴィ</option>
+<option value="rkatsiteli_red">ルカツィテリ（赤変種）</option>
+<option value="kisi_red">キシ（赤変種）</option>
+<option value="plavac_mali">プラヴァツ・マリ</option>
+<option value="babic">バビッチ</option>
+<option value="vranac">ヴラナツ</option>
+<option value="kadarka">カダルカ</option>
+
+</optgroup>
+
+
+<optgroup label="白ワイン品種">
+
+<option value="chardonnay">シャルドネ</option>
+<option value="sauvignon_blanc">ソーヴィニヨン・ブラン</option>
+<option value="riesling">リースリング</option>
+<option value="chenin_blanc">シュナン・ブラン</option>
+<option value="pinot_grigio">ピノ・グリージョ</option>
+<option value="pinot_blanc">ピノ・ブラン</option>
+<option value="gewurztraminer">ゲヴュルツトラミネール</option>
+<option value="semillon">セミヨン</option>
+<option value="viognier">ヴィオニエ</option>
+<option value="marsanne">マルサンヌ</option>
+<option value="roussanne">ルーサンヌ</option>
+<option value="albariño">アルバリーニョ</option>
+<option value="verdejo">ベルデホ</option>
+<option value="airen">アイレン</option>
+<option value="macabeo">マカベオ</option>
+<option value="xarel_lo">チャレロ</option>
+<option value="parellada">パレリャーダ</option>
+<option value="garganega">ガルガーネガ</option>
+<option value="trebbiano">トレッビアーノ</option>
+<option value="vermentino">ヴェルメンティーノ</option>
+<option value="verdicchio">ヴェルディッキオ</option>
+<option value="fiano">フィアーノ</option>
+<option value="greco">グレコ</option>
+<option value="falanghina">ファランギーナ</option>
+<option value="pecorino">ペコリーノ</option>
+<option value="arneis">アルネイス</option>
+<option value="cortese">コルテーゼ</option>
+<option value="timorasso">ティモラッソ</option>
+<option value="moscato">モスカート</option>
+<option value="grillo">グリッロ</option>
+<option value="catarratto">カタラット</option>
+<option value="inzolia">インツォリア</option>
+<option value="assyrtiko">アシルティコ</option>
+<option value="moschofilero">モスコフィレロ</option>
+<option value="roditis">ロディティス</option>
+<option value="savagnin">サヴァニャン</option>
+<option value="jacquere">ジャケール</option>
+<option value="altesse">アルテス</option>
+<option value="gruner_veltliner">グリューナー・フェルトリーナー</option>
+<option value="furmint">フルミント</option>
+<option value="harslevelu">ハールシュレヴェリュー</option>
+<option value="rkatsiteli">ルカツィテリ</option>
+<option value="mtsvane">ムツヴァネ</option>
+<option value="kisi">キシ</option>
+<option value="tsolikouri">ツォリコウリ</option>
+<option value="tsitska">ツィツカ</option>
+<option value="khikhvi">ヒフヴィ</option>
+<option value="chinuri">チヌリ</option>
+<option value="solaris">ソラリス</option>
+<option value="seyval_blanc">セイヴァル・ブラン</option>
+
+</optgroup>
+
+</select>
+
+        <button class="main-btn" onclick="analyzeWine()">分析してセラーに保存</button>
+
+        <div id="result">
+            <h3 style="margin-top:0">分析スコア</h3>
+            <span class="score-val" id="score">--</span><br>
+            <p>飲み頃予測: <b id="drink">--</b></p>
+            <p>推定市場価格: <b id="price">--</b></p>
+        </div>
+    </div>
+
+    <div class="my-cellar">
+        <div class="cellar-header">
+            <h3>My Cellar</h3>
+            <span style="font-size:12px; color:#999;" onclick="clearAll()">全削除</span>
+        </div>
+        <div id="cellarList"></div>
+    </div>
+</div>
+
+<script>
+    // --- 画像解析ロジック ---
+    async function processImage(input) {
+        if (!input.files || !input.files[0]) return;
+        const loading = document.getElementById('loading');
+        loading.style.display = 'block';
+        
+        try {
+            const { data: { text } } = await Tesseract.recognize(input.files[0],
+'eng+fra+ita+spa');
+            
+            // 年号抽出
+            const yearMatch = text.match(/\b(19|20)\d{2}\b/);
+            if (yearMatch) document.getElementById('year').value = yearMatch[0];
+
+            // ワイン名推測（最初の長めの単語行）
+            const lines = text.split('\n').map(s => s.trim()).filter(s => s.length > 4);
+            if (lines.length > 0) document.getElementById('name').value = lines[0];
+
+            alert("スキャン完了！");
+        } catch (e) {
+            alert("読み取りに失敗しました。手動で補正してください。");
+        } finally {
+            loading.style.display = 'none';
+        }
+    }
+
+    // --- 分析＆保存ロジック ---
+    function analyzeWine() {
+        const name = document.getElementById("name").value;
+        const year = parseInt(document.getElementById("year").value);
+        const grape = document.getElementById("grape").value;
+
+        if(!name || !year) return alert("情報を入力してください");
+
+        // スコア計算ロジック
+        const baseScore = { cabernet: 75, pinot: 72, nebbiolo: 78, merlot: 70, chardonnay: 68 };
+        const score = Math.min((baseScore[grape] || 70) + (year % 15), 99);
+        const drink = (year + 7) + "年〜" + (year + 20) + "年";
+        const price = "$" + (score * 180).toLocaleString();
+
+        // 表示
+        document.getElementById("score").innerText = score + " / 100";
+        document.getElementById("drink").innerText = drink;
+        document.getElementById("price").innerText = price;
+        document.getElementById("result").style.display = "block";
+
+        // セラー保存
+        const wineData = { name, year, grape, score, price, drink, date: new Date().toLocaleDateString() };
+        saveToLocalStorage(wineData);
+        
+        document.getElementById("result").scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function saveToLocalStorage(wine) {
+        let cellar = JSON.parse(localStorage.getItem('wineCellarV1')) || [];
+        cellar.unshift(wine);
+        localStorage.setItem('wineCellarV1', JSON.stringify(cellar));
+        renderCellar();
+    }
+
+    function renderCellar() {
+        const list = document.getElementById("cellarList");
+        const cellar = JSON.parse(localStorage.getItem('wineCellarV1')) || [];
+        
+        list.innerHTML = cellar.map((w, i) => `
+            <div class="cellar-item">
+                <button class="delete-btn" onclick="deleteWine(${i})">×</button>
+                <b>${w.name} (${w.year})</b>
+                <div class="cellar-info">
+                    品種: ${w.grape} | スコア: ${w.score}<br>
+                    飲み頃: ${w.drink} | 価格: ${w.price}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function deleteWine(i) {
+        let cellar = JSON.parse(localStorage.getItem('wineCellarV1'));
+        cellar.splice(i, 1);
+        localStorage.setItem('wineCellarV1', JSON.stringify(cellar));
+        renderCellar();
+    }
+
+    function clearAll() {
+        if(confirm("リストを空にしますか？")) {
+            localStorage.removeItem('wineCellarV1');
+            renderCellar();
+        }
+    }
+
+    // 初期読み込み
+    renderCellar();
+</script>
+
+</body>
+</html>
